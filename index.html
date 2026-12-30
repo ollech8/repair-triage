@@ -64,6 +64,7 @@ details summary{cursor:pointer;font-weight:500}
 <div><label for="when">Received at</label><input id="when" type="datetime-local"></div>
 <div><label for="apt">Apartment</label><input id="apt" list="apts" value="Apartment 1"><datalist id="apts"><option>Apartment 1</option><option>Apartment 2</option><option>Apartment 3</option></datalist></div>
 </div>
+<label for="city">City (to find pros nearby)</label><input id="city" placeholder="e.g. Tel Aviv">
 <button class="go" type="submit">Triage it</button>
 </form>
 </div>
@@ -273,7 +274,7 @@ function render(r,t){
 <div class="card"><h2>What you should do</h2><ul>${tips.map(x=>`<li>${x}</li>`).join('')}</ul></div>
 <div class="card"><h2>Send this to the tenant</h2><pre id="m" ${r.he?'dir="rtl"':''}>${esc(m)}</pre><button type="button" data-copy="m">Copy reply</button> <a id="wa" href="https://wa.me/?text=${encodeURIComponent(m)}" target="_blank" rel="noopener">Open in WhatsApp</a></div>
 ${brief?`<div class="card"><h2>Send this to the ${esc(c.pro.split(' (')[0].toLowerCase())}</h2><pre id="b">${esc(brief)}</pre><button type="button" data-copy="b">Copy brief</button></div>`:''}
-<div class="card"><button type="button" id="log">Save to ${esc($('apt').value)}’s history</button> <span class="mute" id="logd"></span><p class="mute" style="margin:8px 0 0">Saved history flags repeat problems next time (for example, a boiler patched for the third time).</p></div>`;
+${find(c.id,"")}<div class="card"><button type="button" id="log">Save to ${esc($('apt').value)}’s history</button> <span class="mute" id="logd"></span><p class="mute" style="margin:8px 0 0">Saved history flags repeat problems next time (for example, a boiler patched for the third time).</p></div>`;
   $('log').onclick=()=>{const a=hist();a.push({apt:$('apt').value,cat:c.id,at:Date.now()});saveHist(a);$('logd').textContent='Saved.';$('log').disabled=true};
   document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='Copied'}catch(e){const s=getSelection(),rg=document.createRange();rg.selectNodeContents($(b.dataset.copy));s.removeAllRanges();s.addRange(rg);b.textContent='Selected: press Ctrl+C'}});
 }
@@ -281,6 +282,17 @@ ${brief?`<div class="card"><h2>Send this to the ${esc(c.pro.split(' (')[0].toLow
 const SP=(self.claude&&self.claude.use?self.claude.use('sample'):Promise.resolve(null)).catch(()=>null);
 let seq=0;
 const FN='https://szvpghbidxkixoaazxlh.supabase.co/functions/v1/repair-triage';
+const HEPRO={gas:'טכנאי גז',ceil:'אינסטלטור איתור נזילות',flood:'אינסטלטור חירום',lostkey:'מנעולן',elec:'חשמלאי מוסמך',boiler:'טכנאי דודים',toilet:'אינסטלטור',leak:'אינסטלטור',drain:'פתיחת סתימות',ac:'טכנאי מזגנים',app:'טכנאי מכשירי חשמל',lock:'מנעולן',mold:'איתור נזילות ורטיבות',water:'אינסטלטור',win:'טכנאי תריסים',safe:'שיפוצניק',pest:'מדביר מוסמך',gen:'הנדימן'};
+function find(id,alt){
+  const term=HEPRO[id]&&id!=='gen'?HEPRO[id]:(alt||HEPRO.gen);
+  if(!term)return '';
+  const city=$('city').value.trim();
+  try{localStorage.setItem('rt-city',city)}catch(e){}
+  const q=term+' '+(city||'near me');
+  const maps='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
+  const md='https://www.google.com/search?q='+encodeURIComponent('site:midrag.co.il '+term+(city?' '+city:''));
+  return `<div class="card"><h2>Find a pro: ${esc(term)}${city?' in '+esc(city):''}</h2><p style="margin:0 0 8px"><a href="${maps}" target="_blank" rel="noopener">Google Maps: nearby, with star ratings</a><br><a href="${md}" target="_blank" rel="noopener">Midrag: reviews of Israeli service pros</a></p><p class="mute" style="margin:0">Pick someone with 4.5★+ and many reviews, and agree the price from the fair range above before they come.</p></div>`;
+}
 function bind(cat){
   $('log').onclick=()=>{const a=hist();a.push({apt:$('apt').value,cat,at:Date.now()});saveHist(a);$('logd').textContent='Saved.';$('log').disabled=true};
   document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='Copied'}catch(e){const s=getSelection(),rg=document.createRange();rg.selectNodeContents($(b.dataset.copy));s.removeAllRanges();s.addRange(rg);b.textContent='Selected: press Ctrl+C'}});
@@ -309,7 +321,7 @@ function showAI(o,t,r){
 <div class="card"><h2>What you should do</h2><ul>${steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
 <div class="card"><h2>Send this to the tenant</h2><pre id="m" ${he?'dir="rtl"':''}>${esc(reply)}</pre><button type="button" data-copy="m">Copy reply</button> <a href="https://wa.me/?text=${encodeURIComponent(reply)}" target="_blank" rel="noopener">Open in WhatsApp</a></div>
 ${brief?`<div class="card"><h2>Send this to the professional</h2><pre id="b">${esc(brief)}</pre><button type="button" data-copy="b">Copy brief</button></div>`:''}
-<div class="card"><button type="button" id="log">Save to ${esc(apt)}’s history</button> <span class="mute" id="logd"></span><p class="mute" style="margin:8px 0 0">Saved history flags repeat problems next time (for example, a boiler patched for the third time).</p></div>`;
+${find(r.c.id,pro)}<div class="card"><button type="button" id="log">Save to ${esc(apt)}’s history</button> <span class="mute" id="logd"></span><p class="mute" style="margin:8px 0 0">Saved history flags repeat problems next time (for example, a boiler patched for the third time).</p></div>`;
   bind(r.c.id);
 }
 async function ai(t,w,r){
@@ -344,6 +356,7 @@ Return JSON only, with these keys:
 const EX=['Water is dripping from the bathroom ceiling!!','המקרר הפסיק לקרר מהבוקר','The AC shows error E1 and blows warm air','No electricity in the kitchen, the rest works','השירותים סתומים שוב','I locked myself out, the key is inside'];
 $('ex').innerHTML=EX.map((e,i)=>`<button type="button" data-i="${i}">${esc(e)}</button>`).join('');
 $('ex').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('msg').value=EX[b.dataset.i];go()};
+try{const cv=localStorage.getItem('rt-city');if(cv&&!$('city').value)$('city').value=cv}catch(e){}
 const pad=n=>String(n).padStart(2,'0');const d=new Date();
 if(!$('when').value)$('when').value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 function go(){
