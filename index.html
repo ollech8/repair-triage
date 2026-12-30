@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Repair triage</title>
+<meta name="claude:search" content="A repair triage tool for small landlords. Paste the tenant's message about something broken, in Hebrew or English, and get the urgency, who pays, what the tenant should do now, a ready WhatsApp reply with the right questions, which professional to call and a fair price range. Works like a dispatcher's checklist.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--card:light-dark(#fff,#1e2023);--ink:light-dark(#111,#eee);--mute:light-dark(#555,#aaa);--line:light-dark(#d3d5d9,#33363a);--acc:#ff4f00;--now:#d92d20;--today:#e08600;--week:#2e7d32}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,Heebo,system-ui,sans-serif;overflow-x:clip}
+header{background:#111;color:#fff;padding:14px 16px}
+header div,main{max-width:1240px;margin:0 auto}
+header b{font-size:18px}header span{color:#bbb;font-size:14px;margin-inline-start:10px}
+main{padding:20px 16px 40px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:20px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+h1{font-size:34px;line-height:1.05;margin:0 0 6px;font-weight:700}
+h2{font-size:15px;margin:0 0 8px;font-weight:700}
+.sub{color:var(--mute);margin:0 0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+label{display:block;font-size:14px;font-weight:500;margin:10px 0 4px}
+textarea,input{width:100%;font:16px/1.4 inherit;font-family:inherit;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+textarea{min-height:120px;resize:vertical}
+textarea:focus,input:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+button{font:inherit;font-weight:500;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff;width:100%;margin-top:14px;font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{min-height:36px;font-size:13px;padding:0 10px;border-radius:18px}
+.badge{display:inline-block;color:#fff;font-weight:700;padding:6px 12px;border-radius:6px;font-size:15px}
+.now{background:var(--now)}.today{background:var(--today)}.week{background:var(--week)}
+.top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:6px}
+.top h1{font-size:28px;margin:0}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:12px 0 0}
+@media(max-width:560px){.facts{grid-template-columns:minmax(0,1fr)}}
+.fact{border-top:3px solid var(--ink);padding-top:6px}
+.fact small{display:block;color:var(--mute);font-size:13px}
+.fact b{font-size:17px;line-height:1.3;display:block}.why{display:block;font-size:14px;color:var(--mute);margin-top:4px}
+ul{margin:0;padding-inline-start:20px}li{margin:3px 0}
+pre{white-space:pre-wrap;background:var(--bg);border-radius:8px;padding:12px;margin:0 0 8px;font:15px/1.5 Geist,Heebo,sans-serif}
+pre[dir=rtl]{text-align:right}
+.warn{border-inline-start:4px solid var(--acc);padding:8px 12px;background:var(--bg);border-radius:6px;margin:8px 0}
+.mute{color:var(--mute);font-size:14px}
+.empty{color:var(--mute);padding:30px 10px;text-align:center}
+details summary{cursor:pointer;font-weight:500}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div><b>Repair triage</b><span>for landlords with 1–3 apartments</span></div></header>
+<main>
+<section>
+<h1>Tenant says something broke?</h1>
+<p class="sub">Paste their message. Get what to do in the next 15 minutes, a reply to send back, who pays and what it should cost.</p>
+<div class="card">
+<form id="f">
+<label for="msg">Tenant's message (Hebrew or English)</label>
+<textarea id="msg" placeholder="e.g. There's water dripping from the bathroom ceiling!!"></textarea>
+<div class="chips" id="ex"></div>
+<div class="row">
+<div><label for="when">Received at</label><input id="when" type="datetime-local"></div>
+<div><label for="apt">Apartment</label><input id="apt" list="apts" value="Apartment 1"><datalist id="apts"><option>Apartment 1</option><option>Apartment 2</option><option>Apartment 3</option></datalist></div>
+</div>
+<button class="go" type="submit">Triage it</button>
+</form>
+</div>
+<details class="card"><summary>Assumptions</summary>
+<ul class="mute">
+<li>Standard Israeli residential lease: landlord pays for wear of the apartment's systems (plumbing, wiring, boiler, AC and appliances that came with it). Tenant pays for bulbs, lost keys, damage and blockages from use. Common areas belong to the building committee.</li>
+<li>Prices are rough 2026 market ranges for central Israel, before VAT surprises. Nights, Fridays after 14:00 and Saturdays cost about 50–100% more.</li>
+<li>"Pre-approval" means the tenant may call a pro directly if you can't be reached, up to a cap. That's what stops the ₪950–1,800 surprise bills in the log.</li>
+<li>History is saved in this browser only.</li>
+<li>Two layers: an instant keyword engine (always works), then Claude refines the answer for any incident, when the viewer is signed in to Claude. If AI isn't available, the instant result stays.</li>
+</ul></details>
+</section>
+<section id="out"><div class="card empty">Your triage will show here.</div></section>
+</main>
+<script>
+{
+const C=[
+{id:'gas',name:'Possible gas leak',w:4,kw:['gas smell','smell of gas','smells like gas','gas leak','ריח גז','דליפת גז','ריח של גז'],urg:'now',pays:'landlord',why:'Gas installation is the landlord’s. The gas supplier usually comes free for a suspected leak.',pro:'Gas supplier emergency line (licensed gas technician)',brief:'Suspected gas leak in the apartment. The tenant closed the valve and opened windows. Please come now.',price:[0,450],
+tips:['If the smell is strong, tell the tenant to leave and call 102 (Fire & Rescue).','Call the gas supplier’s 24/7 line: leak checks are usually free.'],
+de:'Close the gas valve (at the cylinder or at the meter). Open the windows. Don’t switch lights on or off, and no flames. If the smell is strong, leave the apartment and call 102.',
+dh:'סגור את ברז הגז (בבלון או בשעון). פתח חלונות. אל תדליק ואל תכבה מתגים, בלי אש. אם הריח חזק – צא מהדירה והתקשר ל-102.',
+ae:['Is the smell still there after closing the valve?'],ah:['האם הריח עדיין קיים אחרי שסגרת את הברז?']},
+{id:'ceil',name:'Water coming from the ceiling',w:3,kw:['ceiling','upstairs','from above','תקרה','מהתקרה','מלמעלה','השכן מעל','השכנים מעל'],urg:'now',pays:'check',why:'Usually the upstairs neighbor’s (their insurance pays) or the building’s, if it’s a shared pipe or the roof. You pay first only if the source is yours.',pro:'Plumber with leak detection, plus the upstairs neighbor and the building committee',brief:'Water is coming through the ceiling from the apartment above. Need someone tonight to find and stop the source. I’ll need a written report for insurance.',price:[450,1200],
+tips:['Call the tenant now. Don’t wait for morning: in the log a night’s wait turned a leak into a ₪2,400 ceiling repair.','Call the upstairs neighbor or the committee so they shut their water.','Get photos and video now, for the insurance claim. Tell your building insurance today.'],
+de:'If water is near lights or sockets, switch off that room’s power at the electrical panel. Put buckets and towels down. Knock on the upstairs neighbor’s door and ask them to close their main water valve.',
+dh:'אם המים קרובים לנורות או לשקעים – כבה את החשמל של החדר בלוח החשמל. שים דליים ומגבות. דפוק אצל השכן מלמעלה ובקש שיסגור את ברז המים הראשי שלו.',
+ae:['A short video of the ceiling and where it drips','Is the water near any light or socket?','Did you reach the upstairs neighbor?'],ah:['סרטון קצר של התקרה והמקום שממנו מטפטף','האם המים קרובים לנורה או לשקע?','הצלחת לדבר עם השכן מלמעלה?']},
+{id:'flood',name:'Burst pipe / flooding',w:3,kw:['flood','burst','gushing','pouring','spraying','water everywhere','הצפה','מוצף','הוצף','התפוצץ','פרץ','שוטף','זורמים מים'],urg:'now',pays:'landlord',why:'Pipes inside the apartment are the landlord’s.',pro:'Plumber (emergency)',brief:'Burst pipe / heavy water flow in the apartment. Main valve is closed. Need an emergency visit.',price:[400,900],
+tips:['Call the tenant now and make sure the main valve is closed: that stops the damage.','Photos for your insurance.'],
+de:'Close the main water valve now (usually next to the water meter, at the entrance or near the boiler). If water is near sockets, switch off the power at the panel.',
+dh:'סגור עכשיו את ברז המים הראשי (בדרך כלל ליד שעון המים, בכניסה או ליד הדוד). אם המים קרובים לשקעים – כבה את החשמל בלוח.',
+ae:['Photo or video of where the water comes from','Did it stop after you closed the valve?'],ah:['תמונה או סרטון של המקום שממנו יוצאים המים','האם זה הפסיק אחרי שסגרת את הברז?']},
+{id:'lostkey',name:'Lost keys',w:4,kw:['lost my key','lost the key','lost key','lost our key','lost keys','איבדתי','אבד המפתח','איבדנו','המפתח אבד'],urg:'today',pays:'tenant',why:'Lost keys are the tenant’s under a standard lease. In the log a landlord paid ₪450 for this.',pro:'Locksmith: the tenant books and pays. Or give them your spare key.',brief:'Tenant lost keys, please replace the cylinder (tenant pays).',price:[350,600],
+tips:['If you have a spare key, offer it: the cheapest fix.','If the keys had the address on them, a cylinder change makes sense. The tenant pays.'],
+de:'If I have a spare key I can get it to you. Otherwise you can call a locksmith to change the cylinder. Under our lease this one is on you.',
+dh:'אם יש לי מפתח ספייר אדאג שיגיע אליך. אחרת אפשר להזמין מנעולן להחלפת צילינדר. לפי החוזה, זה על חשבונך.',
+ae:['Was there anything with the keys showing the address?'],ah:['היה משהו עם המפתחות שמראה את הכתובת?']},
+{id:'bulb',name:'Light bulb',w:3,kw:['bulb','lightbulb','burned out','burnt out','נורה','נורות','נשרפה','פלורסנט'],urg:'week',pays:'tenant',why:'Bulbs are the tenant’s under a standard lease. In the log a landlord paid ₪180 for a handyman. If the fixture or wiring is faulty, it’s yours.',pro:'None: the tenant replaces it',brief:'',price:[0,40],
+tips:['Don’t send anyone. If a new bulb doesn’t work either, it’s wiring: then send an electrician.'],
+de:'Changing bulbs is on the tenant under our lease. If a new bulb doesn’t work either, tell me and I’ll send an electrician.',
+dh:'החלפת נורות היא באחריות השוכר לפי החוזה. אם גם נורה חדשה לא עובדת – תעדכן ואשלח חשמלאי.',
+ae:[],ah:[]},
+{id:'elec',name:'Electricity problem',w:2,kw:['electric','power','outage','breaker','fuse','socket','outlet','spark','short circuit','no light','חשמל','קצר','פחת','שקע','ניצוץ','לוח','הפסקת'],urg:'today',pays:'landlord',why:'Wiring and the electrical panel are the landlord’s. If a tenant’s appliance caused it, the tenant pays.',pro:'Licensed electrician',brief:'Partial power loss / breaker keeps tripping. Tenant already tried resetting the panel. Photo of the panel attached.',price:[300,650],
+tips:['Most partial outages are a tripped breaker or RCD (פחת): the tenant can fix it in 2 minutes. Walk them through it first.','If the whole street or building is out, it’s the Electric Company (103), not you.'],
+de:'Go to the electrical panel. If a switch is down, unplug everything in that area and push it back up. If it trips again right away, leave it down. If you see sparks, smell burning or see smoke, switch off the main switch.',
+dh:'גש ללוח החשמל. אם מפסק ירד – נתק את המכשירים באזור הזה והרם אותו בחזרה. אם הוא קופץ שוב מיד, השאר אותו למטה. אם יש ניצוצות, ריח שרוף או עשן – כבה את המפסק הראשי.',
+ae:['A photo of the electrical panel','Which rooms have no power?','Did it start when a specific appliance was turned on?'],ah:['תמונה של לוח החשמל','באילו חדרים אין חשמל?','זה התחיל כשהופעל מכשיר מסוים?']},
+{id:'boiler',name:'Boiler / no hot water',w:2,kw:['boiler','hot water','water heater','solar heater','דוד','מים חמים','בוילר'],urg:'today',pays:'landlord',why:'The boiler is the landlord’s.',pro:'Plumber / boiler technician',brief:'Boiler problem (see symptom). Photo of the boiler label attached: please bring the matching heating element / thermostat.',price:[350,750],
+tips:['Get a photo of the boiler label first, so the technician brings the part.','If this boiler was patched 2+ times already, get a quote for a new one (150L ≈ ₪2,500–4,000 installed) instead of another patch.','Agree the price before the work. In the log a tenant’s own technician billed ₪1,200 unchecked.'],
+de:'Check that the boiler switch is on (and the timer, if there is one), and that its breaker in the electrical panel is up.',
+dh:'בדוק שמתג הדוד דלוק (וגם הטיימר, אם יש), ושהמפסק שלו בלוח החשמל למעלה.',
+ae:['A photo of the label on the boiler (brand, model, liters)','Electric only, or also solar?','Is any water leaking from it?'],ah:['תמונה של המדבקה על הדוד (יצרן, דגם, ליטרים)','הדוד חשמלי בלבד או גם סולארי?','יש נזילה מהדוד?']},
+{id:'toilet',name:'Toilet',w:2,kw:['toilet','flush','cistern','אסלה','ניאגרה','הדחה','שירותים'],urg:'today',pays:'landlord',why:'Wear of the toilet mechanism is the landlord’s. A blockage from use is usually the tenant’s.',pro:'Plumber',brief:'Toilet keeps running / flush issue. Probably needs a new flush valve or float: please bring a universal kit.',price:[200,450],
+tips:['A running toilet wastes thousands of liters a month. Answer today, or the tenant calls their own plumber (in the log: ₪600).'],
+de:'Close the small tap on the wall behind the toilet. Open it only when you need to flush.',
+dh:'סגור את הברז הקטן בקיר מאחורי האסלה. פתח אותו רק כשצריך להוריד את המים.',
+ae:['A photo inside the cistern (lift the lid) and of the flush button','Is water running into the bowl all the time, or leaking onto the floor?'],ah:['תמונה של פנים הניאגרה (להרים את המכסה) ושל כפתור ההדחה','המים זורמים לאסלה כל הזמן או נוזלים לרצפה?']},
+{id:'leak',name:'Leak',w:2,kw:['leak','drip','tap','faucet','wet floor','puddle','נזילה','נוזל','דולף','מטפטף','רטוב','שלולית','ברז'],urg:'today',pays:'landlord',why:'Plumbing is the landlord’s, unless the tenant damaged it.',pro:'Plumber',brief:'Leak (location and photo below). Probably a pipe, tap washer or siphon.',price:[250,550],
+tips:['The first question is WHERE. Ask for a photo before calling anyone: in the log, finding the leak took 6 messages over 2 days.'],
+de:'If it’s under a sink or near the toilet, close the small tap under it. Put a bowl or towel underneath.',
+dh:'אם הנזילה מתחת לכיור או ליד האסלה – סגור את הברז הקטן שמתחתיו. שים קערה או מגבת מתחת.',
+ae:['Where exactly is it? (kitchen sink, bathroom, washing machine tap, wall…)','A photo and a 10-second video of it','Is it drops, or a steady stream?'],ah:['איפה בדיוק? (כיור מטבח, אמבטיה, ברז מכונת כביסה, קיר…)','תמונה וסרטון של 10 שניות','זה טיפות או זרם קבוע?']},
+{id:'drain',name:'Blocked drain',w:2,kw:['blocked','clog','drain','not draining','backing up','סתימה','סתום','ניקוז','לא יורד','לא מתנקז'],urg:'today',pays:'check',why:'Blockages from daily use (hair, grease, wipes) are usually the tenant’s. A broken pipe, or building sewage, is yours or the committee’s.',pro:'Plumber (drain unblocking)',brief:'Blocked drain (which one below), likely hair. Please bring a spiral / snake.',price:[250,450],
+tips:['If it keeps coming back, it’s from use: send a ₪20 hair catcher and agree the tenant pays the next one. In the log one drain was cleared 3 times in a year.','If several drains back up at once, it may be the building sewer: call the committee.'],
+de:'Stop using that drain. Try very hot water and a plunger first. Don’t pour chemical drain cleaner if a plumber is coming.',
+dh:'הפסק להשתמש בניקוז הזה. נסה קודם מים חמים מאוד ופומפה. אל תשפוך חומר כימי אם מגיע אינסטלטור.',
+ae:['Which drain? (shower, sink, toilet)','Are other drains in the apartment slow too?'],ah:['איזה ניקוז? (מקלחת, כיור, אסלה)','גם ניקוזים אחרים בדירה איטיים?']},
+{id:'ac',name:'Air conditioner',w:2,kw:['\\bac\\b','a/c','air con','aircon','air-con','air condition','מזגן','מיזוג'],urg:'week',pays:'landlord',why:'Landlord’s if the AC came with the apartment.',pro:'AC technician',brief:'AC problem. Model sticker photo and error code below: please bring the likely part (capacitor / gas) to fix it in one visit.',price:[250,900],
+tips:['Get the model sticker and the error code first. In the log a technician came without the part, and the fix took 9 days.','Ask the tenant to clean the filters first: it often solves weak cooling.'],
+de:'Clean the filters (open the front panel, rinse them in water, let them dry). Turn the AC off with the remote for 10 minutes and try again.',
+dh:'נקה את הפילטרים (לפתוח את המכסה הקדמי, לשטוף במים, לייבש). כבה את המזגן בשלט ל-10 דקות ונסה שוב.',
+ae:['A photo of the sticker on the side of the indoor unit (brand + model)','Any error code or blinking light?','Does the outdoor unit run? Is water dripping?'],ah:['תמונה של המדבקה בצד היחידה הפנימית (יצרן ודגם)','מופיע קוד שגיאה או נורה מהבהבת?','המנוע בחוץ עובד? יש טפטוף?']},
+{id:'app',name:'Appliance',w:2,kw:['oven','stove','cooktop','hob','washing machine','washer','dryer','dishwasher','fridge','refrigerator','freezer','microwave','תנור','כיריים','מכונת כביסה','מייבש','מדיח','מקרר','מקפיא','מיקרוגל'],urg:'week',pays:'check',why:'Yours if the appliance came with the apartment. If it’s the tenant’s own, it’s theirs. Check the warranty first.',pro:'Appliance technician (or the importer’s service if under warranty)',brief:'Appliance problem. Brand and model in the photo below: please bring the likely part.',price:[300,800],
+tips:['Ask for the model sticker before booking. In the log the technician needed the model number and came back 8 days later.','Less than 1–2 years old? Call the importer’s service first: it may be free.'],
+de:'Turn it off and unplug it for 5 minutes, then try again.',
+dh:'כבה ונתק מהחשמל ל-5 דקות, ואז נסה שוב.',
+ae:['A photo of the model sticker (oven: inside the door frame; washing machine: behind the door; fridge: inside wall)','What exactly happens? Does it turn on? Any error code or noise?'],ah:['תמונה של מדבקת הדגם (תנור: במסגרת הדלת; מכונת כביסה: מאחורי הדלת; מקרר: בדופן הפנימית)','מה בדיוק קורה? זה נדלק? יש קוד שגיאה או רעש?']},
+{id:'lock',name:'Door / lock',w:2,kw:['\\block','front door','door','cylinder','\\blocked','מנעול','דלת','תקוע','ננעל','נועל','צילינדר','ידית'],urg:'today',pays:'landlord',why:'Lock wear is the landlord’s. Lost keys or damage by the tenant are the tenant’s.',pro:'Locksmith',brief:'Front door lock stuck / won’t lock. Photos of the lock below. Please bring a replacement cylinder.',price:[250,600],
+tips:['A door that won’t lock is a security issue. Answer within the hour, or the tenant calls a locksmith at any price (in the log: ₪950).'],
+de:'Try a little oil or graphite in the keyhole. Don’t force the key.',
+dh:'נסה מעט שמן או גרפיט בחור המנעול. אל תכריח את המפתח.',
+ae:['A photo of the lock from both sides','Can you lock the door at all right now?'],ah:['תמונה של המנעול משני הצדדים','אפשר לנעול את הדלת כרגע?']},
+{id:'mold',name:'Mold / damp',w:3,kw:['mold','mould','damp','moisture','humidity','peeling','עובש','רטיבות','טחב','מתקלף','כתמים'],urg:'week',pays:'landlord',why:'Damp from leaks is yours. From the roof or an outer wall, it’s the building committee’s. Mold only from no ventilation can be the tenant’s.',pro:'Leak-detection technician first, painter after',brief:'Mold / damp on a wall (photos below). Need to find the water source (moisture meter / thermal camera) before painting.',price:[450,900],
+tips:['Don’t just paint: find the source first. In the log the mold came back a month after painting.','A wall shared with the bathroom points to a pipe. An outer wall after rain points to the roof or facade (committee).'],
+de:'Open the windows every day and wipe the area with diluted bleach. Don’t paint over it yet.',
+dh:'לאוורר כל יום ולנגב את האזור בכלור מהול. לא לצבוע מעל בינתיים.',
+ae:['Photos of the whole wall, plus a close-up with a hand or object for size','Which room? Is that wall next to a bathroom, the kitchen or outside?','Did it start or get worse after rain?'],ah:['תמונות של כל הקיר, ותמונה מקרוב עם יד או חפץ לקנה מידה','באיזה חדר? הקיר צמוד לאמבטיה, למטבח או לחוץ?','זה התחיל או החמיר אחרי גשם?']},
+{id:'bldg',name:'Building / common area',w:2,kw:['intercom','elevator','lift','stairwell','staircase','lobby','roof','common area','building','אינטרקום','מעלית','חדר מדרגות','לובי','ועד','גג','בניין','שער'],urg:'week',pays:'committee',why:'The intercom system, elevator, stairwell and roof are the building committee’s (ועד בית).',pro:'Building committee (ועד הבית)',brief:'',price:[0,0],
+tips:['Ask the tenant to check with one neighbor first. If it’s building-wide, it’s the committee’s: in the log it cost the landlord ₪0.'],
+de:'Please check with a neighbor if theirs works. If not, it’s the building’s and I’ll contact the committee.',
+dh:'תבדוק בבקשה עם שכן אם אצלו זה עובד. אם לא – זו תקלה של הבניין ואפנה לוועד.',
+ae:['Does it work for the neighbors?'],ah:['אצל השכנים זה עובד?']},
+{id:'water',name:'No water at all',w:3,kw:['no water','water is off','water stopped','אין מים','המים לא מגיעים','הפסקת מים'],not:/hot|חמים/i,urg:'today',pays:'check',why:'If the whole building is out, it’s the water corporation or the committee’s pump. If only this apartment, check the valve and meter (yours).',pro:'Water corporation / building committee, or a plumber if only this apartment',brief:'',price:[0,450],
+tips:['Ask whether the neighbors have water. Usually it’s a municipal cut or the building pump.'],
+de:'Please check if the neighbors have water, and that the main valve by the water meter is open.',
+dh:'תבדוק בבקשה אם לשכנים יש מים, ושהברז הראשי ליד שעון המים פתוח.',
+ae:['Do the neighbors have water?'],ah:['לשכנים יש מים?']},
+{id:'win',name:'Window / shutter',w:2,kw:['shutter','blind','window','roller','glass','תריס','חלון','גלילה','רצועה','זכוכית'],urg:'week',pays:'landlord',why:'Windows and shutters are the landlord’s, unless the tenant broke them.',pro:'Shutter / window technician',brief:'Window or shutter problem (photo below).',price:[250,600],
+tips:['Broken glass or a window that won’t close: treat it as today (security, rain).'],
+de:'Don’t force it. If there’s broken glass, keep away from it.',
+dh:'אל תכריח. אם יש זכוכית שבורה – התרחק ממנה.',
+ae:['A photo or short video','Electric or manual? Stuck open or closed?'],ah:['תמונה או סרטון קצר','חשמלי או ידני? תקוע פתוח או סגור?']},
+{id:'pest',name:'Pests',w:3,kw:['cockroach','roach','ants','mice','mouse','\\brat','bed bug','bedbug','termite','pest','ג׳וק','ג\'וק','גוקים','מקק','נמלים','עכבר','חולדה','פשפש','טרמיט','מזיקים'],urg:'week',pays:'check',why:'Routine pests during the lease are usually the tenant’s. Yours if they were there at move-in or it’s structural (termites, rats in walls).',pro:'Licensed exterminator',brief:'Pest treatment needed (type below).',price:[250,500],
+tips:['Termites or rats: act this week, they get expensive fast.'],
+de:'Keep food closed and take out the trash daily until it’s treated.',
+dh:'לשמור אוכל סגור ולהוציא זבל כל יום עד הטיפול.',
+ae:['A photo of what you saw, and where'],ah:['תמונה של מה שראית, ואיפה']}
+];
+const GEN={id:'gen',name:'Something else',w:0,urg:'today',pays:'check',why:'Depends on what broke: wear of the apartment’s systems is yours, damage and small consumables are the tenant’s.',pro:'Depends on the answers',brief:'',price:[200,600],
+tips:['Not sure what it is: ask the 3 questions below before you call anyone.'],
+de:'If anything is dangerous (water near electricity, gas smell, sparks), switch off the power or gas and tell me right away.',
+dh:'אם יש משהו מסוכן (מים ליד חשמל, ריח גז, ניצוצות) – כבה חשמל או גז ועדכן אותי מיד.',
+ae:['What exactly is broken, and where in the apartment?','A photo or a short video','Since when, and can you still use the apartment normally?'],ah:['מה בדיוק התקלקל, ואיפה בדירה?','תמונה או סרטון קצר','ממתי, ואפשר להמשיך להשתמש בדירה כרגיל?']};
+
+const NOW=/!!|urgent|emergency|asap|spark|smoke|fire|burning|danger|דחוף|חירום|ניצוץ|עשן|שריפה|בוער|מסוכן|סכנה/i;
+const UNSAFE=/can.?t lock|cannot lock|won.?t lock|doesn.?t lock|locked out|unable to lock|לא ננעל|לא נועל|לא מצליח לנעול|לא נסגרת|נשארתי בחוץ|נעול בחוץ/i;
+const SOON=/fridge|refrigerator|freezer|מקרר|מקפיא|broken glass|זכוכית שבורה|heatwave|baby|elderly|שרב|תינוק|קשיש/i;
+const AGAIN=/again|third time|second time|keeps|every time|שוב|פעם שלישית|פעם שנייה|כל פעם|חוזר/i;
+const HE=/[\u0590-\u05FF]/;
+const RANK={week:0,today:1,now:2};
+const L={now:['Urgent: act now','Call the tenant within 15 minutes'],today:['Today','Reply within 2 hours, fix within 24'],week:['This week','Reply today, fix within a week']};
+const PAY={landlord:'You (landlord)',tenant:'The tenant',committee:'Building committee',check:'Depends: see below'};
+const $=i=>document.getElementById(i);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r50=n=>Math.ceil(n/50)*50;
+
+function match(t){
+  const lo=t.toLowerCase();
+  const sc=C.map(c=>{
+    if(c.not&&c.not.test(t))return {c,s:0};
+    let n=0;for(const k of c.kw){if(new RegExp(k,'i').test(lo))n++}
+    return {c,s:n*c.w};
+  }).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
+  return sc;
+}
+function offHours(d){const h=d.getHours(),w=d.getDay();return h<8||h>=20||w===6||(w===5&&h>=14)}
+function hist(){try{return JSON.parse(localStorage.getItem('rt-hist')||'[]')}catch(e){return []}}
+function saveHist(a){try{localStorage.setItem('rt-hist',JSON.stringify(a))}catch(e){}}
+
+function triage(t,when,apt){
+  const m=match(t);const c=m.length?m[0].c:GEN;
+  const also=m.slice(1).filter(x=>x.s>=m[0].s/2).map(x=>x.c.name);
+  let u=c.urg;
+  if(NOW.test(t)&&c.pays!=='tenant')u='now';
+  if(UNSAFE.test(t))u='now';
+  if(SOON.test(t)&&RANK[u]<1)u='today';
+  const he=HE.test(t);
+  const off=offHours(when);
+  const lo=c.price[0],hi=c.price[1];
+  const cap=r50(hi*(off?1.5:1));
+  const h=hist().filter(x=>x.apt===apt&&x.cat===c.id&&Date.now()-x.at<365*864e5).length;
+  const again=AGAIN.test(t);
+  return {c,u,he,off,lo,hi,cap,h,again,also};
+}
+
+function msg(r){
+  const c=r.c,he=r.he,u=r.u;
+  const ask=he?c.ah:c.ae,doit=he?c.dh:c.de;
+  const pre=(c.pays==='landlord'||c.pays==='check')&&u!=='week'&&r.cap>0;
+  const wait=u==='now'?(he?'30 דקות':'30 minutes'):(he?'3 שעות':'3 hours');
+  let s=he?'היי, תודה שעדכנת. ':'Hi, thanks for letting me know. ';
+  if(c.pays==='tenant')s+='\n\n'+doit;
+  else{
+    s+=he?{now:'זה דחוף – אני מטפל בזה עכשיו.',today:'אטפל בזה היום.',week:'אדאג לתיקון השבוע.'}[u]:{now:'This is urgent, I’m on it now.',today:'I’ll take care of it today.',week:'I’ll arrange a fix this week.'}[u];
+    s+='\n\n'+(he?'בינתיים: ':'For now: ')+doit;
+  }
+  if(ask.length){s+='\n\n'+(he?'כדי שאביא את האיש הנכון עם החלק הנכון, שלח לי בבקשה:':'So I can send the right person with the right part, please send me:');ask.forEach((q,i)=>s+='\n'+(i+1)+'. '+q)}
+  if(pre)s+='\n\n'+(he?`אם לא חזרתי אליך תוך ${wait}, אתה יכול להזמין ${c.proHe||'בעל מקצוע מוסמך'} ישירות – מאושר עד ₪${r.cap}. שלח לי את המחיר לפני שמתחילים, ותמונה של הקבלה בסוף.`:`If I haven’t got back to you within ${wait}, you can call a licensed professional directly. I approve up to ₪${r.cap}. Send me the price before they start, and a photo of the receipt after.`);
+  return s;
+}
+
+function render(r,t){
+  const c=r.c;
+  const tips=[...c.tips];
+  if(r.off&&r.u!=='week')tips.unshift('Out of hours (night, Friday afternoon or Saturday): expect +50–100% on the bill. The cap below already includes that.');
+  if(r.h>0)tips.unshift(`This is incident #${r.h+1} of this kind in ${esc($('apt').value)} this year. Ask the pro for the root cause or a replacement quote, not another patch.`);
+  else if(r.again)tips.unshift('The tenant says it keeps happening. Ask the pro for the root cause or a replacement quote, not another patch.');
+  const m=msg(r);
+  const brief=c.brief?`${c.brief}\nTenant wrote: "${t.trim()}"\nAddress: ____  Tenant phone: ____\nPlease confirm the price before starting.`:'';
+  const price=c.price[1]===0?'₪0 to you':`₪${r.lo}–${r.hi}${r.off&&r.u!=='week'?' (+50–100% now)':''}`;
+  $('out').innerHTML=`
+<div class="card">
+ <div class="top"><span class="badge ${r.u}">${L[r.u][0]}</span><h1>${esc(c.name)}</h1></div>
+ <div class="mute" id="src">Instant rules result.</div>
+ <div class="mute">${L[r.u][1]}${r.also.length?' · Could also be: '+esc(r.also.join(', ')):''}</div>
+ <div class="facts">
+  <div class="fact"><small>Who pays</small><b>${PAY[c.pays]}</b><span class="why">${esc(c.why)}</span></div>
+  <div class="fact"><small>Who to call</small><b>${esc(c.pro)}</b></div>
+  <div class="fact"><small>Fair price</small><b>${price}</b></div>
+ </div>
+</div>
+<div class="card"><h2>What you should do</h2><ul>${tips.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+<div class="card"><h2>Send this to the tenant</h2><pre id="m" ${r.he?'dir="rtl"':''}>${esc(m)}</pre><button type="button" data-copy="m">Copy reply</button> <a id="wa" href="https://wa.me/?text=${encodeURIComponent(m)}" target="_blank" rel="noopener">Open in WhatsApp</a></div>
+${brief?`<div class="card"><h2>Send this to the ${esc(c.pro.split(' (')[0].toLowerCase())}</h2><pre id="b">${esc(brief)}</pre><button type="button" data-copy="b">Copy brief</button></div>`:''}
+<div class="card"><button type="button" id="log">Save to ${esc($('apt').value)}’s history</button> <span class="mute" id="logd"></span><p class="mute" style="margin:8px 0 0">Saved history flags repeat problems next time (for example, a boiler patched for the third time).</p></div>`;
+  $('log').onclick=()=>{const a=hist();a.push({apt:$('apt').value,cat:c.id,at:Date.now()});saveHist(a);$('logd').textContent='Saved.';$('log').disabled=true};
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='Copied'}catch(e){const s=getSelection(),rg=document.createRange();rg.selectNodeContents($(b.dataset.copy));s.removeAllRanges();s.addRange(rg);b.textContent='Selected: press Ctrl+C'}});
+}
+
+const SP=(self.claude&&self.claude.use?self.claude.use('sample'):Promise.resolve(null)).catch(()=>null);
+let seq=0;
+const FN='https://szvpghbidxkixoaazxlh.supabase.co/functions/v1/repair-triage';
+function bind(cat){
+  $('log').onclick=()=>{const a=hist();a.push({apt:$('apt').value,cat,at:Date.now()});saveHist(a);$('logd').textContent='Saved.';$('log').disabled=true};
+  document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{try{await navigator.clipboard.writeText($(b.dataset.copy).textContent);b.textContent='Copied'}catch(e){const s=getSelection(),rg=document.createRange();rg.selectNodeContents($(b.dataset.copy));s.removeAllRanges();s.addRange(rg);b.textContent='Selected: press Ctrl+C'}});
+}
+function showAI(o,t,r){
+  const U=['now','today','week'].includes(o.urgency)?o.urgency:r.u;
+  const P=PAY[o.pays]?o.pays:r.c.pays;
+  const lo=Math.round(+o.price_lo||0),hi=Math.round(+o.price_hi||0);
+  const steps=(Array.isArray(o.steps)?o.steps:[]).map(String).slice(0,6);
+  const reply=String(o.reply||msg(r));const he=HE.test(reply);
+  const name=String(o.name||r.c.name),pro=String(o.pro||r.c.pro);
+  const brief=o.brief?`${o.brief}\nTenant wrote: "${t.trim()}"\nAddress: ____  Tenant phone: ____\nPlease confirm the price before starting.`:'';
+  const price=hi===0?'₪0 to you':`₪${lo}–${hi}`;
+  const apt=$('apt').value;
+  $('out').innerHTML=`
+<div class="card">
+ <div class="top"><span class="badge ${U}">${L[U][0]}</span><h1>${esc(name)}</h1></div>
+ <div class="mute" id="src">Checked by AI (Claude).</div>
+ <div class="mute">${L[U][1]}${o.urgency_why?' · '+esc(o.urgency_why):''}</div>
+ <div class="facts">
+  <div class="fact"><small>Who pays</small><b>${PAY[P]}</b><span class="why">${esc(o.pays_why||r.c.why)}</span></div>
+  <div class="fact"><small>Who to call</small><b>${esc(pro)}</b></div>
+  <div class="fact"><small>Fair price</small><b>${esc(price)}</b></div>
+ </div>
+</div>
+<div class="card"><h2>What you should do</h2><ul>${steps.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div>
+<div class="card"><h2>Send this to the tenant</h2><pre id="m" ${he?'dir="rtl"':''}>${esc(reply)}</pre><button type="button" data-copy="m">Copy reply</button> <a href="https://wa.me/?text=${encodeURIComponent(reply)}" target="_blank" rel="noopener">Open in WhatsApp</a></div>
+${brief?`<div class="card"><h2>Send this to the professional</h2><pre id="b">${esc(brief)}</pre><button type="button" data-copy="b">Copy brief</button></div>`:''}
+<div class="card"><button type="button" id="log">Save to ${esc(apt)}’s history</button> <span class="mute" id="logd"></span><p class="mute" style="margin:8px 0 0">Saved history flags repeat problems next time (for example, a boiler patched for the third time).</p></div>`;
+  bind(r.c.id);
+}
+async function ai(t,w,r){
+  const my=++seq;const st=$('src');if(st)st.textContent='Instant rules result. Checking with AI for a sharper answer…';
+  const rec=w.toLocaleString('en-GB',{weekday:'long',hour:'2-digit',minute:'2-digit'});
+  try{const res=await fetch(FN,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({t,received:rec,off:r.off,h:r.h,guess:{name:r.c.name,urg:r.u,pays:r.c.pays}})});const o=await res.json();if(my!==seq)return;if(res.ok&&o&&!o.error){showAI(o,t,r);return}}catch(e){}
+  if(my!==seq)return;
+  const s=await SP;if(!s||my!==seq){if(my===seq&&$('src'))$('src').textContent='AI not available right now: showing the instant rules result.';return}
+  const p=`You triage apartment repair requests for a small Israeli landlord (1-3 apartments).
+Standard Israeli lease: the landlord pays for wear of the apartment's systems (plumbing, wiring, boiler, AC, appliances that came with the apartment). The tenant pays for bulbs, lost keys, damage they caused and blockages from use. The building committee (vaad bayit) handles common areas: intercom system, elevator, roof, stairwell, building pipes.
+Lessons from this landlord group's past incidents: slow replies made tenants call their own pros at any price (600-1800 ILS); a ceiling leak left overnight cost 2400 ILS; vague reports needed 4-6 messages to locate the problem; technicians came without the part because nobody sent the model number; mold was painted without finding the water source and came back; a boiler was patched three times instead of replaced; landlords paid for bulbs and lost keys that were the tenant's.
+Tenant message: """${t}"""
+Received: ${w.toLocaleString('en-GB',{weekday:'long',hour:'2-digit',minute:'2-digit'})} (${r.off?'outside business hours: nights, Friday afternoon and Saturday cost 50-100% more':'business hours'}).
+Earlier incidents of this kind in this apartment this year: ${r.h}.
+A keyword engine guessed: ${r.c.name}, urgency ${r.u}, payer ${r.c.pays}. Correct it if wrong.
+Urgency: "now" = damage grows by the minute or safety/security risk (water spreading, gas, sparks, door can't lock); "today" = the apartment can't be used normally or the tenant will otherwise call their own pro (no hot water, partial power, running toilet, leak); "week" = comfort or slow problems.
+Return JSON only, with these keys:
+{"name": short problem name in English,
+"urgency": "now"|"today"|"week",
+"urgency_why": one short sentence,
+"pays": "landlord"|"tenant"|"committee"|"check",
+"pays_why": one short sentence,
+"pro": who to call, short,
+"price_lo": number in ILS, "price_hi": number in ILS (realistic Israeli 2026 prices, 0 if the landlord pays nothing),
+"steps": 3 to 5 short actions for the landlord, most important first,
+"reply": a WhatsApp message for the landlord to send the tenant, in the SAME language as the tenant's message. Thank them, say how urgent it is, give one immediate safety or damage-limiting step, then numbered questions/photos you need (exact location, photo or short video, model sticker when an appliance, boiler or AC is involved). If the landlord pays and urgency is now or today, add: if I haven't replied within 30 minutes (urgency now) or 3 hours (urgency today), you may call a licensed professional directly, up to a cap equal to price_hi (times 1.5 out of hours), written as a real shekel amount; send me the price before they start and a photo of the receipt after. If the tenant pays, say so politely, citing the lease. Use real numbers, no placeholders.
+"brief": a short message in English to the professional: the symptom and what part or tool to bring. "" if no professional is needed.}`;
+  try{const o=await s.json(p,{modelTier:'default'});if(my!==seq)return;if(!o||typeof o!=='object')throw 0;showAI(o,t,r)}
+  catch(e){if(my===seq&&$('src'))$('src').textContent='AI not available right now: showing the instant rules result.'}
+}
+
+const EX=['Water is dripping from the bathroom ceiling!!','המקרר הפסיק לקרר מהבוקר','The AC shows error E1 and blows warm air','No electricity in the kitchen, the rest works','השירותים סתומים שוב','I locked myself out, the key is inside'];
+$('ex').innerHTML=EX.map((e,i)=>`<button type="button" data-i="${i}">${esc(e)}</button>`).join('');
+$('ex').onclick=e=>{const b=e.target.closest('button');if(!b)return;$('msg').value=EX[b.dataset.i];go()};
+const pad=n=>String(n).padStart(2,'0');const d=new Date();
+if(!$('when').value)$('when').value=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+function go(){
+  const t=$('msg').value.trim();if(!t){$('msg').focus();return}
+  const w=$('when').value?new Date($('when').value):new Date();
+  const r=triage(t,w,$('apt').value);render(r,t);ai(t,w,r);
+  if(innerWidth<860)$('out').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+$('f').addEventListener('submit',e=>{e.preventDefault();go()});
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
