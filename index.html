@@ -67,6 +67,16 @@ details summary{cursor:pointer;font-weight:500}
 <button class="go" type="submit">Triage it</button>
 </form>
 </div>
+<details class="card"><summary>How urgency is decided</summary>
+<p class="mute" style="margin:8px 0 4px">The first level whose rule matches wins.</p>
+<p style="margin:6px 0 2px"><span class="badge now">Now</span> call the tenant within 15 minutes</p>
+<ul class="mute"><li>NOW-1 Danger to people: gas, smoke or burning smell, sparks, exposed wires, water on electrics, something that can fall.</li><li>NOW-2 Damage is spreading: active water flow, water through the ceiling, flooding, sewage backing up.</li><li>NOW-3 Apartment not secure: door won't lock, broken door or window, tenant locked out.</li><li>NOW-4 Vulnerable people without heating or cooling in extreme weather.</li></ul>
+<p style="margin:10px 0 2px"><span class="badge today">Today</span> reply within 2 hours, fix within 24</p>
+<ul class="mute"><li>TODAY-1 An essential service is lost: hot water, power in part of the apartment, water, the only toilet, fridge, cooking.</li><li>TODAY-2 Ongoing waste or small contained damage: running toilet, contained drip.</li><li>TODAY-3 The tenant will call their own pro at a high price if nobody replies.</li></ul>
+<p style="margin:10px 0 2px"><span class="badge week">This week</span> comfort and slow problems</p>
+<ul class="mute"><li>One appliance with an alternative, AC in mild weather, mold, shutters, pests, cosmetic.</li></ul>
+<p class="mute" style="margin:10px 0 0">Unclear severity: pick the higher level and ask the deciding question first. Out of hours raises the price cap by 1.5x, not the urgency. Who pays and repeat problems don't change urgency.</p>
+</details>
 <details class="card"><summary>Assumptions</summary>
 <ul class="mute">
 <li>Standard Israeli residential lease: landlord pays for wear of the apartment's systems (plumbing, wiring, boiler, AC and appliances that came with it). Tenant pays for bulbs, lost keys, damage and blockages from use. Common areas belong to the building committee.</li>
@@ -289,7 +299,7 @@ function showAI(o,t,r){
 <div class="card">
  <div class="top"><span class="badge ${U}">${L[U][0]}</span><h1>${esc(name)}</h1></div>
  <div class="mute" id="src">Checked by AI (Claude).</div>
- <div class="mute">${L[U][1]}${o.urgency_why?' · '+esc(o.urgency_why):''}</div>
+ <div class="mute">${L[U][1]}${o.urgency_rule?' · Rule '+esc(o.urgency_rule):''}${o.urgency_why?': '+esc(o.urgency_why):''}</div>
  <div class="facts">
   <div class="fact"><small>Who pays</small><b>${PAY[P]}</b><span class="why">${esc(o.pays_why||r.c.why)}</span></div>
   <div class="fact"><small>Who to call</small><b>${esc(pro)}</b></div>
